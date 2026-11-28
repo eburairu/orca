@@ -202,6 +202,7 @@ async function main() {
     if (ctx.session?.page) {
       await captureFailureDiagnostics(ctx.session.page, 'artifacts/diag', 'serve-switch')
     }
+  } finally {
     try {
       const {
         cpSync: cp,
@@ -245,7 +246,6 @@ async function main() {
     } catch (x) {
       console.error('debug copy failed', x)
     }
-  } finally {
     await closeApp(ctx.session?.app).catch(() => {})
     if (ctx.serve) {
       stopOrcaServe(ctx.serve, ctx.userDataDir)
