@@ -202,6 +202,49 @@ async function main() {
     if (ctx.session?.page) {
       await captureFailureDiagnostics(ctx.session.page, 'artifacts/diag', 'serve-switch')
     }
+    try {
+      const {
+        cpSync: cp,
+        readdirSync: rd,
+        writeFileSync: wf,
+        statSync: st
+      } = await import('node:fs')
+      if (ctx.userDataDir) {
+        cp(ctx.userDataDir, 'artifacts/userData', {
+          recursive: true,
+          filter: (p) => {
+            try {
+              return st(p).isDirectory() || st(p).size < 20e6
+            } catch {
+              return false
+            }
+          }
+        })
+      }
+      const walk = (d, depth, out) => {
+        if (depth > 5) {
+          return
+        }
+        let e = []
+        try {
+          e = rd(d, { withFileTypes: true })
+        } catch (x) {
+          out.push(`ERR ${d} ${x.code}`)
+          return
+        }
+        for (const f of e) {
+          out.push(`${d}\\${f.name}${f.isDirectory() ? '\\' : ''}`)
+          if (f.isDirectory()) {
+            walk(`${d}\\${f.name}`, depth + 1, out)
+          }
+        }
+      }
+      const out = []
+      walk(path.join(process.env.LOCALAPPDATA, 'Orca'), 0, out)
+      wf('artifacts/daemon-host-tree.txt', out.slice(0, 400).join('\n'))
+    } catch (x) {
+      console.error('debug copy failed', x)
+    }
   } finally {
     await closeApp(ctx.session?.app).catch(() => {})
     if (ctx.serve) {
